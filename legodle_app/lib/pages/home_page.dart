@@ -5,6 +5,8 @@ import 'package:legodle_app/styles.dart';
 import 'package:legodle_app/providers/game_provider.dart';
 import 'package:legodle_app/models/lego_set.dart';
 import 'package:legodle_app/models/guess.dart';
+import 'package:legodle_app/backend/open_url_stub.dart'
+    if (dart.library.html) 'package:legodle_app/backend/open_url_web.dart';
 import 'package:legodle_app/widgets/guess_card_widget.dart';
 import 'package:legodle_app/widgets/hamburger_menu_widget.dart';
 
@@ -229,6 +231,8 @@ class _HomePageState extends State<HomePage> {
                           ),
                   ),
                 ),
+                if (context.watch<GameProvider>().hasWon)
+                  _buildActionButtons(styles, currentLegoSet),
                 ...buildGuessCards(guesses),
                 const SizedBox(
                   height: 100,
@@ -237,6 +241,35 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Buttons shown under "You won" once a game is finished.
+  Widget _buildActionButtons(Styles styles, LegoSet set) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(minWidth: styles.cardWidth * 0.28),
+            child: SizedBox(
+              height: styles.inputCardHeight,
+              child: TextButton(
+                onPressed: () => openInNewTab(set.storeUrl),
+                style: TextButton.styleFrom(
+                  side: const BorderSide(width: 2, color: Color(0x40000000)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  foregroundColor: const Color(0xFF444444),
+                ),
+                child: Text('See in Store', style: styles.subtitleTextStyle),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
