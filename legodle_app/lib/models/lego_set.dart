@@ -38,7 +38,7 @@ class LegoSet {
         theme: list[1].toString(),
         subtheme: list[2].toString(),
         name: list[3].toString(),
-        pieces: double.parse(list[4]) as int,
+        pieces: double.parse(list[4]).toInt(),
         price: double.parse(list[5]),
         year: int.parse(list[6]));
   }

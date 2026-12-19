@@ -1,13 +1,14 @@
-// ignore_for_file: avoid_web_libraries_in_flutter
-
-import 'dart:html';
 import 'package:flutter/material.dart';
+import 'package:legodle_app/backend/key_value_store.dart';
+import 'package:legodle_app/backend/default_store_stub.dart'
+    if (dart.library.html) 'package:legodle_app/backend/default_store_web.dart';
 import 'package:provider/provider.dart';
 import 'package:legodle_app/providers/game_provider.dart';
 import 'package:legodle_app/models/guess.dart';
 
 class StorageManager {
-  static final Storage _localStorage = window.localStorage;
+  /// Swap in a [MemoryStore] for tests.
+  static KeyValueStore store = createDefaultStore();
   static const String _lastPlayedID = 'date';
   static const String _lastModeID = 'mode';
   static const String _guessesID = 'guesses';
@@ -51,9 +52,9 @@ class StorageManager {
   }
 
   static void _saveToStorage(String id, String value) =>
-      _localStorage[id] = value;
+      store.set(id, value);
 
-  static String? _getFromStorage(String id) => _localStorage[id];
+  static String? _getFromStorage(String id) => store.get(id);
 
   // storage functions:
   static void saveLastPlayedDate(DateTime date) =>
@@ -73,7 +74,8 @@ class StorageManager {
       _saveToStorage(_lastModeID, mode.toString());
 
   /// Returns an int depending on the mode. 0 = daily, 1 = unlimited
-  static int getLastMode() => int.parse(_getFromStorage(_lastModeID)!);
+  static int getLastMode() =>
+      int.tryParse(_getFromStorage(_lastModeID) ?? '') ?? 0;
 
   static void saveGuesses(List<Guess> guesses) {
     List<int> guessesAsInts = guesses.map((e) => e.value).toList();

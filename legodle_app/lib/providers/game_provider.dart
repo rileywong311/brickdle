@@ -65,10 +65,18 @@ class GameProvider with ChangeNotifier {
       firstDate.month == secondDate.month &&
       firstDate.year == secondDate.year;
 
+  /// A guess wins when it is within max(3, min(1% of the answer, 25)) pieces.
+  static bool isWinningGuess(int value, int correctValue) {
+    double threshold = max(3, min(correctValue * 0.01, 25));
+    return correctValue - threshold <= value &&
+        value <= correctValue + threshold;
+  }
+
+  /// Days since the first puzzle (2024-03-11); the CSV row is this modulo its length.
+  static int daysAway(DateTime now) => now.difference(_firstDate).inDays;
+
   void checkIfWon(int value) {
-    double threshold = max(3, min(_correctValue * 0.01, 25));
-    if (_correctValue - threshold <= value &&
-        value <= _correctValue + threshold) {
+    if (isWinningGuess(value, _correctValue)) {
       _hasWon = true;
       _guesses[0] = Guess(value: _correctValue, correctValue: _correctValue);
 
@@ -101,7 +109,7 @@ class GameProvider with ChangeNotifier {
   }
 
   void _initDailyMode() {
-    final int daysAway = DateTime.now().difference(_firstDate).inDays;
+    final int daysAway = GameProvider.daysAway(DateTime.now());
     _currentLegoSetIndex = daysAway % legoSets.length;
 
     _todaysNum = daysAway;
