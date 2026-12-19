@@ -3,9 +3,12 @@ import 'package:legodle_app/styles.dart';
 import 'package:legodle_app/models/guess.dart';
 
 class GuessCard extends StatelessWidget {
-  const GuessCard({super.key, required this.guess});
+  const GuessCard({super.key, required this.guess, this.label});
 
   final Guess guess;
+
+  /// Text to show instead of the raw value (price mode shows dollars).
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +28,7 @@ class GuessCard extends StatelessWidget {
                 Text('Filler',
                     style: TextStyle(color: Colors.black.withOpacity(0))),
                 Text(
-                  guess.toString(),
+                  label ?? guess.toString(),
                   style: Styles(context: context).guessTextStyle,
                 ),
                 Icon(

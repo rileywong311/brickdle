@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:legodle_app/backend/storage_manager.dart';
 import 'package:legodle_app/models/lego_set.dart';
 import 'package:legodle_app/models/guess.dart';
+import 'package:legodle_app/models/price_rules.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 
 class GameProvider with ChangeNotifier {
@@ -23,15 +24,32 @@ class GameProvider with ChangeNotifier {
   bool _unlimitedMode = false;
   final List<int> _numGuessesInUnlimitedMode = [];
 
+  // price mode: its own guesses; the piece-count state above is never touched
+  bool _priceMode = false;
+  List<Guess> _priceGuesses = [];
+  bool _priceWon = false;
+
   int get _lastMode => _unlimitedMode ? 1 : 0;
   int get _correctValue => _currentLegoSet.pieces;
 
   List<LegoSet> get legoSets => _legoSets;
-  LegoSet get currentLegoSet => _currentLegoSet;
+  /// In price mode this is always the day's daily set.
+  LegoSet get currentLegoSet => _priceMode ? dailySet : _currentLegoSet;
+  LegoSet get dailySet =>
+      _legoSets[GameProvider.daysAway(DateTime.now()) % _legoSets.length];
   int get todaysNum => _todaysNum;
-  List<Guess> get guesses => _guesses;
-  int get numOfGuesses => _numOfGuesses;
-  bool get hasWon => _hasWon;
+  List<Guess> get guesses => _priceMode ? _priceGuesses : _guesses;
+  int get numOfGuesses => _priceMode ? _priceGuesses.length : _numOfGuesses;
+  bool get hasWon => _priceMode ? _priceWon : _hasWon;
+  bool get priceMode => _priceMode;
+  int get priceCents => (dailySet.price * 100).round();
+
+  /// The 5 sets with no price cannot be played in price mode.
+  bool get priceAvailable => priceCents > 0;
+
+  /// The piece-count daily is finished: the blue Price mode button shows.
+  bool get dailyWon => _hasWon && !_unlimitedMode && !_priceMode;
+  bool get canShare => _hasWon && !_priceMode;
   bool get unlimitedMode => _unlimitedMode;
   double get averageNumGuessesInUnlimitedMode {
     if (_numGuessesInUnlimitedMode.isEmpty) return 0;
@@ -173,7 +191,35 @@ class GameProvider with ChangeNotifier {
     StorageManager.saveNumOfGuesses(_numOfGuesses);
   }
 
+  void setPriceMode(bool value) {
+    if (value && !priceAvailable) return;
+    _priceMode = value;
+    if (value) _loadPriceState();
+    notifyListeners();
+  }
+
+  void _loadPriceState() {
+    _priceGuesses = StorageManager.getPriceGuesses(DateTime.now(), priceCents);
+    _priceWon = _priceGuesses.isNotEmpty &&
+        isWinningPriceGuess(_priceGuesses.first.value, priceCents);
+  }
+
+  /// [cents] is the guess in whole cents.
+  void addPriceGuess(int cents) {
+    if (_priceWon) return;
+    if (!_priceGuesses.map((e) => e.value).contains(cents)) {
+      _priceGuesses.insert(0, Guess(value: cents, correctValue: priceCents));
+    }
+    if (isWinningPriceGuess(cents, priceCents)) {
+      _priceWon = true;
+      _priceGuesses[0] = Guess(value: priceCents, correctValue: priceCents);
+    }
+    StorageManager.savePriceState(DateTime.now(), _priceGuesses);
+    notifyListeners();
+  }
+
   void addGuess(int value) {
+    if (_priceMode) return;
     if (_hasWon) {
       return;
     }

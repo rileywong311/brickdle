@@ -52,6 +52,36 @@ class Styles {
   static const Color yellow = Color(0xFFFCFF5A);
   static const Color orange = Color(0xFFF9CC2D);
   static const Color red = Color(0xFFFB5A5A);
+  static const Color blue = Color(0xFF3B82F6);
+
+  // buttons: Enter is outlined; Price Mode is the same button (shape, border
+  // width, padding, text style, no shadow) filled blue with white text.
+  static final RoundedRectangleBorder _buttonShape =
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(15));
+
+  ButtonStyle outlinedButtonStyle() => TextButton.styleFrom(
+        side: const BorderSide(width: 2, color: Color(0x40000000)),
+        shape: _buttonShape,
+        foregroundColor: const Color(0xFF444444),
+      );
+
+  ButtonStyle filledButtonStyle({Color color = blue}) => TextButton.styleFrom(
+        side: BorderSide(width: 2, color: color),
+        shape: _buttonShape,
+        foregroundColor: Colors.white,
+      ).copyWith(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) {
+            return Color.lerp(color, Colors.black, 0.3);
+          }
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.focused)) {
+            return Color.lerp(color, Colors.black, 0.12);
+          }
+          return color;
+        }),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      );
 
   // text styles:
   late TextStyle titleTextStyle = TextStyle(fontSize: _titleFontSize);

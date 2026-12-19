@@ -19,16 +19,32 @@ class HamburgerMenu extends StatelessWidget {
         color: Styles.iconColor,
       ),
       itemBuilder: (context) => [
-        PopupMenuItem(
-          value: 0,
-          child: Text(context.read<GameProvider>().unlimitedMode
-              ? '🔄 Switch To Daily Mode'
-              : '🔄 Switch To Unlimited Mode'),
-          onTap: () {
-            context.read<GameProvider>().toggleUnlimitedMode();
-            context.read<GameProvider>().startGame(context);
-          },
-        ),
+        if (context.read<GameProvider>().priceMode)
+          PopupMenuItem(
+            value: 4,
+            child: const Text('🔄 Back To Piece Mode'),
+            onTap: () => context.read<GameProvider>().setPriceMode(false),
+          )
+        else ...[
+          PopupMenuItem(
+            value: 0,
+            child: Text(context.read<GameProvider>().unlimitedMode
+                ? '🔄 Switch To Daily Mode'
+                : '🔄 Switch To Unlimited Mode'),
+            onTap: () {
+              context.read<GameProvider>().toggleUnlimitedMode();
+              context.read<GameProvider>().startGame(context);
+            },
+          ),
+          PopupMenuItem(
+            value: 5,
+            enabled: context.read<GameProvider>().priceAvailable,
+            child: Text(context.read<GameProvider>().priceAvailable
+                ? '💲 Price Mode'
+                : '💲 Price Mode (no price for today)'),
+            onTap: () => context.read<GameProvider>().setPriceMode(true),
+          ),
+        ],
         PopupMenuItem(
           value: 1,
           child: const Text('❓ How To Play'),

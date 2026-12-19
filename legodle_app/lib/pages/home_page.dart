@@ -5,6 +5,7 @@ import 'package:legodle_app/styles.dart';
 import 'package:legodle_app/providers/game_provider.dart';
 import 'package:legodle_app/models/lego_set.dart';
 import 'package:legodle_app/models/guess.dart';
+import 'package:legodle_app/models/price_rules.dart';
 import 'package:legodle_app/widgets/guess_card_widget.dart';
 import 'package:legodle_app/widgets/hamburger_menu_widget.dart';
 
@@ -20,8 +21,11 @@ class _HomePageState extends State<HomePage> {
       TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
-  List<Widget> buildGuessCards(List<Guess> guesses) {
-    return guesses.map((e) => GuessCard(guess: e)).toList();
+  List<Widget> buildGuessCards(List<Guess> guesses, bool priceMode) {
+    return guesses
+        .map((e) => GuessCard(
+            guess: e, label: priceMode ? formatCents(e.value) : null))
+        .toList();
   }
 
   @override
@@ -49,9 +53,11 @@ class _HomePageState extends State<HomePage> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
                 Text(
-                  context.read<GameProvider>().unlimitedMode
-                      ? 'Brickdle Unlimited'
-                      : 'Daily Brickdle #${context.read<GameProvider>().todaysNum}',
+                  context.watch<GameProvider>().priceMode
+                      ? 'Daily Brickdle #${context.read<GameProvider>().todaysNum} Price'
+                      : context.read<GameProvider>().unlimitedMode
+                          ? 'Brickdle Unlimited'
+                          : 'Daily Brickdle #${context.read<GameProvider>().todaysNum}',
                   style: styles.titleTextStyle,
                   textAlign: TextAlign.center,
                   softWrap: true,
@@ -96,7 +102,8 @@ class _HomePageState extends State<HomePage> {
                       style: styles.numberTextStyle,
                     ),
                   ),
-                  context.read<GameProvider>().unlimitedMode
+                  (context.read<GameProvider>().unlimitedMode &&
+                          !context.read<GameProvider>().priceMode)
                       ? IconButton(
                           tooltip: 'Next Set',
                           onPressed: () => _nextUnlimitedSet(),
@@ -108,10 +115,10 @@ class _HomePageState extends State<HomePage> {
                         )
                       : Opacity(
                           opacity:
-                              context.read<GameProvider>().hasWon ? 1 : 0.15,
+                              context.read<GameProvider>().canShare ? 1 : 0.15,
                           child: IconButton(
                             tooltip: 'Share',
-                            onPressed: context.read<GameProvider>().hasWon
+                            onPressed: context.read<GameProvider>().canShare
                                 ? () {
                                     Clipboard.setData(ClipboardData(
                                         text: context
@@ -150,6 +157,7 @@ class _HomePageState extends State<HomePage> {
                         )
                 ]),
                 if (context.watch<GameProvider>().unlimitedMode &&
+                    !context.watch<GameProvider>().priceMode &&
                     context
                             .watch<GameProvider>()
                             .averageNumGuessesInUnlimitedMode !=
@@ -181,7 +189,10 @@ class _HomePageState extends State<HomePage> {
                                 child: TextFormField(
                                   controller: guessTextEditingController,
                                   inputFormatters: <TextInputFormatter>[
-                                    FilteringTextInputFormatter.digitsOnly
+                                    context.read<GameProvider>().priceMode
+                                        ? FilteringTextInputFormatter.allow(
+                                            RegExp(r'^\d*\.?\d{0,2}'))
+                                        : FilteringTextInputFormatter.digitsOnly
                                   ],
                                   onFieldSubmitted: (value) =>
                                       _submitGuess(value),
@@ -198,7 +209,9 @@ class _HomePageState extends State<HomePage> {
                                       borderRadius: BorderRadius.circular(15.0),
                                       borderSide: BorderSide.none,
                                     ),
-                                    hintText: 'How many bricks?',
+                                    hintText: context.read<GameProvider>().priceMode
+                                        ? 'How much?'
+                                        : 'How many bricks?',
                                     hintStyle: styles.subtitleTextStyle,
                                     filled: true,
                                     contentPadding: const EdgeInsets.all(10.0),
@@ -213,14 +226,7 @@ class _HomePageState extends State<HomePage> {
                                 child: TextButton(
                                   onPressed: () => _submitGuess(
                                       guessTextEditingController.text),
-                                  style: TextButton.styleFrom(
-                                    side: const BorderSide(
-                                        width: 2, color: Color(0x40000000)),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(15),
-                                    ),
-                                    foregroundColor: const Color(0xFF444444),
-                                  ),
+                                  style: styles.outlinedButtonStyle(),
                                   child: Text('Enter',
                                       style: styles.subtitleTextStyle),
                                 ),
@@ -229,7 +235,28 @@ class _HomePageState extends State<HomePage> {
                           ),
                   ),
                 ),
-                ...buildGuessCards(guesses),
+                if (context.watch<GameProvider>().dailyWon &&
+                    context.watch<GameProvider>().priceAvailable)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8.0),
+                    child: SizedBox(
+                      height: styles.inputCardHeight,
+                      width: styles.cardWidth * 0.34,
+                      child: TextButton(
+                        onPressed: () =>
+                            context.read<GameProvider>().setPriceMode(true),
+                        style: styles.filledButtonStyle(),
+                        // only shrinks the text on very narrow screens
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Price Mode',
+                              style: styles.subtitleTextStyle),
+                        ),
+                      ),
+                    ),
+                  ),
+                ...buildGuessCards(
+                    guesses, context.watch<GameProvider>().priceMode),
                 const SizedBox(
                   height: 100,
                 )
@@ -242,6 +269,16 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _submitGuess(String guess) {
+    if (context.read<GameProvider>().priceMode) {
+      final cents = parseDollarsToCents(guess);
+      if (cents != null) {
+        context.read<GameProvider>().addPriceGuess(cents);
+
+        guessTextEditingController.clear();
+      }
+      return;
+    }
+
     final valueAsInt = int.tryParse(guess);
 
     if (valueAsInt != null && valueAsInt >= 1) {
@@ -263,6 +300,7 @@ class _HomePageState extends State<HomePage> {
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is KeyDownEvent &&
+        !context.read<GameProvider>().priceMode &&
         context.read<GameProvider>().hasWon &&
         context.read<GameProvider>().unlimitedMode &&
         event.physicalKey == PhysicalKeyboardKey.enter) {

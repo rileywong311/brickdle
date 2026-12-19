@@ -14,6 +14,10 @@ class StorageManager {
   static const String _guessesID = 'guesses';
   static const String _currentLegoSetIndexID = 'index';
   static const String _numOfGuessesID = 'num';
+  // price mode keeps its own keys so it never touches the piece-count state
+  static const String _priceDateID = 'price_date';
+  static const String _priceGuessesID = 'price_guesses';
+  static const String _priceNumID = 'price_num';
 
   // helper functions:
   static String _convertListToString(List<dynamic> listToConvert) {
@@ -105,5 +109,30 @@ class StorageManager {
   static void reset() {
     _saveToStorage(_guessesID, '');
     _saveToStorage(_numOfGuessesID, '0');
+  }
+
+  // price mode (guesses are whole cents)
+  static void savePriceState(DateTime date, List<Guess> guesses) {
+    _saveToStorage(_priceDateID, '${date.month} ${date.day} ${date.year}');
+    _saveToStorage(_priceGuessesID,
+        _convertListToString(guesses.map((e) => e.value).toList()));
+    _saveToStorage(_priceNumID, guesses.length.toString());
+  }
+
+  /// Saved price guesses for [today], or an empty list for any other day.
+  static List<Guess> getPriceGuesses(DateTime today, int correctCents) {
+    final String? dateStr = _getFromStorage(_priceDateID);
+    if (dateStr == null) return [];
+    final List<int> mdy = dateStr.split(' ').map((e) => int.parse(e)).toList();
+    if (DateTime(mdy[2], mdy[0], mdy[1]) !=
+        DateTime(today.year, today.month, today.day)) {
+      return [];
+    }
+    final String saved = _getFromStorage(_priceGuessesID) ?? '';
+    if (saved == '') return [];
+    return saved
+        .split(' ')
+        .map((e) => Guess(value: int.parse(e), correctValue: correctCents))
+        .toList();
   }
 }
